@@ -1,0 +1,891 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cell Shooter</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Arial', sans-serif;
+    }
+    
+    html {
+      height: 100%;
+    }
+
+    #game-container {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(to bottom, #0f2027 0%, #1a3b2e 50%, #2d5a3d 100%);
+      position: relative;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #start-screen, #game-over-screen, #question-modal {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 32, 39, 0.95);
+      z-index: 10;
+    }
+
+    #question-modal {
+      background: rgba(26, 59, 46, 0.98);
+    }
+
+    .question-container {
+      max-width: 600px;
+      padding: 30px;
+      text-align: center;
+      border: 2px solid #10b981;
+      border-radius: 15px;
+      background: rgba(45, 90, 61, 0.9);
+    }
+
+    .question-text {
+      font-size: 24px;
+      margin-bottom: 30px;
+      line-height: 1.4;
+    }
+
+    .answer-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .answer-button {
+      padding: 15px 25px;
+      font-size: 18px;
+      border: 2px solid #10b981;
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.2);
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .answer-button:hover {
+      background: rgba(16, 185, 129, 0.4);
+      transform: scale(1.02);
+    }
+
+    .feedback {
+      font-size: 18px;
+      margin: 20px 0;
+      font-weight: bold;
+    }
+
+    .correct { color: #4ade80; }
+    .incorrect { color: #f87171; }
+
+    #high-scores {
+      position: absolute;
+      top: 60px;
+      left: 20px;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 15px;
+      border-radius: 8px;
+      font-size: 14px;
+      max-width: 200px;
+    }
+
+    .wrong-answers {
+      position: absolute;
+      top: 60px;
+      right: 20px;
+      font-size: 18px;
+      font-weight: bold;
+      z-index: 5;
+      text-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+    }
+
+    #start-screen h1, #game-over-screen h1 {
+      font-size: 48px;
+      margin: 0 0 20px 0;
+      text-shadow: 0 0 20px rgba(138, 43, 226, 0.8);
+    }
+
+    #start-screen p {
+      font-size: 18px;
+      margin: 0 0 30px 0;
+      opacity: 0.8;
+    }
+
+    .game-button {
+      padding: 15px 40px;
+      font-size: 20px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .game-button:hover {
+      transform: scale(1.05);
+    }
+
+    #score-display {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      font-size: 24px;
+      font-weight: bold;
+      z-index: 5;
+      text-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+    }
+
+    #lives-display {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      font-size: 24px;
+      font-weight: bold;
+      z-index: 5;
+      text-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+    }
+
+    #final-score {
+      font-size: 32px;
+      margin: 20px 0;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .controls-hint {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 14px;
+      opacity: 0.6;
+      text-align: center;
+    }
+
+    .instructions {
+      max-width: 600px;
+      margin: 20px auto;
+      padding: 20px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 2px solid #10b981;
+      border-radius: 10px;
+      text-align: left;
+    }
+
+    .instructions h3 {
+      margin: 0 0 15px 0;
+      color: #10b981;
+      text-align: center;
+    }
+
+    .instructions p {
+      margin: 8px 0;
+      font-size: 16px;
+      opacity: 1;
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="https://cdn.tailwindcss.com" type="text/javascript"></script>
+ </head>
+ <body>
+  <div id="game-container">
+   <canvas id="game-canvas"></canvas>
+   <div id="score-display">
+    Score: 0
+   </div>
+   <div id="lives-display">
+    ❤️ 3
+   </div>
+   <div class="wrong-answers">
+    ❌ 0/3
+   </div>
+   <div id="high-scores">
+    <h3 style="margin: 0 0 10px 0; color: #10b981;">High Scores</h3>
+    <div id="scores-list">
+     Loading...
+    </div>
+   </div>
+   <div id="start-screen">
+    <h1 id="game-title">🧬 Chloroplast Cell Shooter</h1>
+    <div class="instructions">
+     <h3>🎯 Mission: Defend Your Chloroplast!</h3>
+     <p><strong>COLLECT:</strong> 🟢 H2O and CO2 molecules for photosynthesis (5 points each)</p>
+     <p><strong>SHOOT:</strong> 🔴 Red bacteria for bonus points (10 points each)</p>
+     <p><strong>SURVIVE:</strong> Answer biology questions every 50 points to continue!</p>
+     <p><strong>WARNING:</strong> Only wrong answers will cost you lives - shoot freely!</p>
+    </div><input type="text" id="player-name" placeholder="Enter your name" style="padding: 10px; margin: 10px; border-radius: 5px; border: none; font-size: 16px;"> <button id="start-button" class="game-button">Start Game</button>
+    <div class="controls-hint">
+     Use Arrow Keys or WASD to move • Space to shoot<br>
+      Collect green molecules • Destroy red bacteria • Answer questions every 50 points
+    </div>
+   </div>
+   <div id="game-over-screen" class="hidden">
+    <h1>Game Over</h1>
+    <div id="final-score">
+     Score: 0
+    </div>
+    <div id="game-over-reason"></div><button id="restart-button" class="game-button">Play Again</button>
+   </div>
+   <div id="question-modal" class="hidden">
+    <div class="question-container">
+     <h2 style="color: #10b981; margin-bottom: 20px;">Biology Question</h2>
+     <div class="question-text" id="question-text"></div>
+     <div class="answer-buttons" id="answer-buttons"></div>
+     <div class="feedback" id="feedback"></div><button id="continue-button" class="game-button hidden">Continue</button>
+    </div>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      background_color: "#0f2027",
+      player_color: "#10b981",
+      enemy_color: "#34d399",
+      bullet_color: "#fbbf24",
+      button_color: "#059669",
+      text_color: "#ecfdf5",
+      font_family: "Arial",
+      font_size: 16,
+      game_title: "🧬 Chloroplast Cell Shooter",
+      start_button_text: "Start Game"
+    };
+
+    let config = { ...defaultConfig };
+
+    const questions = [
+      {
+        question: "What will happen if the chloroplast was not in the plant cell?",
+        answers: ["Plants will die", "Plants won't be able to do photosynthesis", "Plants will become plant cells", "Plants will become prokaryotic cells"],
+        correct: 1
+      },
+      {
+        question: "What does the nucleus do?",
+        answers: ["Give instructions and controls the cell", "Creates food", "Provide support or proteins for the cell", "Transports proteins"],
+        correct: 0
+      },
+      {
+        question: "What is the structure that is found only in the plant cell?",
+        answers: ["Nucleus", "Ribosome", "Chloroplast", "ER"],
+        correct: 2
+      },
+      {
+        question: "What color is the chloroplast?",
+        answers: ["Yellow", "Green", "Red", "Orange"],
+        correct: 1
+      },
+      {
+        question: "What will happen if the nucleus is gone?",
+        answers: ["The cell would die", "The cell would become weak", "The cell will shrink", "The cell will burst"],
+        correct: 0
+      },
+      {
+        question: "What are closely stacked, flattened sacs?",
+        answers: ["Chloroplast", "Mitochondria", "Nucleus", "Nucleolus"],
+        correct: 0
+      },
+      {
+        question: "Why do plants need chloroplasts?",
+        answers: ["For the process of photosynthesis", "For creating more plants", "For creating money", "For creating water"],
+        correct: 0
+      }
+    ];
+
+    let currentQuestionIndex = 0;
+    let wrongAnswers = 0;
+    let highScores = [];
+    let isLoadingScores = false;
+
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const startScreen = document.getElementById('start-screen');
+    const gameOverScreen = document.getElementById('game-over-screen');
+    const questionModal = document.getElementById('question-modal');
+    const startButton = document.getElementById('start-button');
+    const restartButton = document.getElementById('restart-button');
+    const scoreDisplay = document.getElementById('score-display');
+    const livesDisplay = document.getElementById('lives-display');
+    const finalScoreDisplay = document.getElementById('final-score');
+    const wrongAnswersDisplay = document.querySelector('.wrong-answers');
+    const playerNameInput = document.getElementById('player-name');
+    const scoresListElement = document.getElementById('scores-list');
+    const gameOverReason = document.getElementById('game-over-reason');
+
+    let gameState = 'start';
+    let score = 0;
+    let lives = 3;
+    let player = {};
+    let bullets = [];
+    let molecules = [];
+    let bacteria = [];
+    let keys = {};
+    let animationId = null;
+    let nextQuestionScore = 50;
+    let usedQuestions = [];
+
+    // Data SDK handler
+    const dataHandler = {
+      onDataChanged(data) {
+        highScores = data.sort((a, b) => b.score - a.score).slice(0, 5);
+        updateHighScoresDisplay();
+      }
+    };
+
+    async function initDataSdk() {
+      if (window.dataSdk && !isLoadingScores) {
+        isLoadingScores = true;
+        const result = await window.dataSdk.init(dataHandler);
+        if (!result.isOk) {
+          console.error("Failed to initialize data SDK");
+          scoresListElement.textContent = "Failed to load scores";
+        }
+        isLoadingScores = false;
+      }
+    }
+
+    function updateHighScoresDisplay() {
+      if (highScores.length === 0) {
+        scoresListElement.textContent = "No scores yet";
+        return;
+      }
+      
+      scoresListElement.innerHTML = highScores.map((score, index) => 
+        `<div>${index + 1}. ${score.player_name}: ${score.score}</div>`
+      ).join('');
+    }
+
+    async function saveScore(playerName, finalScore) {
+      if (window.dataSdk && playerName.trim()) {
+        const scoreData = {
+          player_name: playerName.trim(),
+          score: finalScore,
+          date: new Date().toISOString()
+        };
+        
+        const result = await window.dataSdk.create(scoreData);
+        if (!result.isOk) {
+          console.error("Failed to save score");
+        }
+      }
+    }
+
+    function resizeCanvas() {
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+    }
+
+    function initGame() {
+      resizeCanvas();
+      score = 0;
+      lives = 3;
+      wrongAnswers = 0;
+      bullets = [];
+      molecules = [];
+      bacteria = [];
+      nextQuestionScore = 50;
+      usedQuestions = [];
+      
+      player = {
+        x: canvas.width / 2,
+        y: canvas.height - 80,
+        width: 40,
+        height: 40,
+        speed: 5
+      };
+      
+      updateUI();
+    }
+
+    function updateUI() {
+      scoreDisplay.textContent = `Score: ${score}`;
+      livesDisplay.textContent = `❤️ ${lives}`;
+      wrongAnswersDisplay.textContent = `❌ ${wrongAnswers}/3`;
+      finalScoreDisplay.textContent = `Score: ${score}`;
+      
+      const baseSize = config.font_size || defaultConfig.font_size;
+      scoreDisplay.style.fontSize = `${baseSize * 1.5}px`;
+      livesDisplay.style.fontSize = `${baseSize * 1.5}px`;
+      wrongAnswersDisplay.style.fontSize = `${baseSize * 1.125}px`;
+      scoreDisplay.style.color = config.text_color || defaultConfig.text_color;
+      livesDisplay.style.color = config.text_color || defaultConfig.text_color;
+      wrongAnswersDisplay.style.color = config.text_color || defaultConfig.text_color;
+    }
+
+    function spawnMolecule() {
+      molecules.push({
+        x: Math.random() * (canvas.width - 30),
+        y: -30,
+        width: 30,
+        height: 30,
+        speed: 1.5 + Math.random() * 1.5,
+        type: Math.random() < 0.5 ? 'CO2' : 'H2O'
+      });
+    }
+
+    function spawnBacteria() {
+      bacteria.push({
+        x: Math.random() * (canvas.width - 25),
+        y: -25,
+        width: 25,
+        height: 25,
+        speed: 2 + Math.random() * 2,
+        health: 1
+      });
+    }
+
+    function showQuestion() {
+      if (usedQuestions.length >= questions.length) {
+        usedQuestions = [];
+      }
+      
+      let availableQuestions = questions.filter((_, index) => !usedQuestions.includes(index));
+      let randomIndex = Math.floor(Math.random() * availableQuestions.length);
+      let questionIndex = questions.indexOf(availableQuestions[randomIndex]);
+      
+      usedQuestions.push(questionIndex);
+      currentQuestionIndex = questionIndex;
+      
+      const question = questions[questionIndex];
+      document.getElementById('question-text').textContent = question.question;
+      
+      const answersContainer = document.getElementById('answer-buttons');
+      answersContainer.innerHTML = '';
+      
+      question.answers.forEach((answer, index) => {
+        const button = document.createElement('button');
+        button.className = 'answer-button';
+        button.textContent = answer;
+        button.style.color = config.text_color || defaultConfig.text_color;
+        button.onclick = () => handleAnswer(index);
+        answersContainer.appendChild(button);
+      });
+      
+      document.getElementById('feedback').textContent = '';
+      document.getElementById('continue-button').classList.add('hidden');
+      
+      gameState = 'question';
+      questionModal.classList.remove('hidden');
+    }
+
+    function handleAnswer(selectedIndex) {
+      const question = questions[currentQuestionIndex];
+      const feedback = document.getElementById('feedback');
+      const continueButton = document.getElementById('continue-button');
+      
+      const answerButtons = document.querySelectorAll('.answer-button');
+      answerButtons.forEach(button => button.disabled = true);
+      
+      if (selectedIndex === question.correct) {
+        feedback.textContent = 'Correct! Well done!';
+        feedback.className = 'feedback correct';
+      } else {
+        feedback.textContent = `Incorrect. The correct answer is: ${question.answers[question.correct]}`;
+        feedback.className = 'feedback incorrect';
+        wrongAnswers++;
+        updateUI();
+        
+        if (wrongAnswers >= 3) {
+          setTimeout(() => {
+            endGame('Too many wrong answers! Study more biology!');
+          }, 2000);
+          return;
+        }
+      }
+      
+      continueButton.classList.remove('hidden');
+    }
+
+    function continueGame() {
+      questionModal.classList.add('hidden');
+      gameState = 'playing';
+      nextQuestionScore = score + 50;
+      
+      // Resume the game loop
+      if (animationId) {
+        cancelAnimationFrame(animationId);
+      }
+      gameLoop();
+    }
+
+    function shoot() {
+      bullets.push({
+        x: player.x + player.width / 2 - 3,
+        y: player.y,
+        width: 6,
+        height: 15,
+        speed: 7
+      });
+    }
+
+    function checkCollision(rect1, rect2) {
+      return rect1.x < rect2.x + rect2.width &&
+             rect1.x + rect1.width > rect2.x &&
+             rect1.y < rect2.y + rect2.height &&
+             rect1.y + rect1.height > rect2.y;
+    }
+
+    function gameLoop() {
+      if (gameState !== 'playing') return;
+
+      // Check if it's time for a question
+      if (score >= nextQuestionScore) {
+        showQuestion();
+        return;
+      }
+
+      ctx.fillStyle = config.background_color || defaultConfig.background_color;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Draw cellular background pattern
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+      for (let i = 0; i < 30; i++) {
+        const x = (i * 157.3) % canvas.width;
+        const y = (i * 231.7 + Date.now() * 0.02) % canvas.height;
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Move player (chloroplast)
+      if (keys['ArrowLeft'] || keys['a']) player.x -= player.speed;
+      if (keys['ArrowRight'] || keys['d']) player.x += player.speed;
+      if (keys['ArrowUp'] || keys['w']) player.y -= player.speed;
+      if (keys['ArrowDown'] || keys['s']) player.y += player.speed;
+
+      player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+      player.y = Math.max(0, Math.min(canvas.height - player.height, player.y));
+
+      // Draw player (chloroplast)
+      ctx.fillStyle = config.player_color || defaultConfig.player_color;
+      ctx.beginPath();
+      ctx.ellipse(player.x + player.width / 2, player.y + player.height / 2, 
+                  player.width / 2, player.height / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // Draw chloroplast details
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.ellipse(player.x + player.width / 2, player.y + player.height / 2 + (i - 1) * 8, 
+                    15, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Update and draw light beams (bullets)
+      ctx.fillStyle = config.bullet_color || defaultConfig.bullet_color;
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        bullets[i].y -= bullets[i].speed;
+        
+        // Draw light beam
+        ctx.beginPath();
+        ctx.ellipse(bullets[i].x + bullets[i].width / 2, bullets[i].y + bullets[i].height / 2,
+                    bullets[i].width / 2, bullets[i].height / 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        
+        if (bullets[i].y < -bullets[i].height) {
+          bullets.splice(i, 1);
+        }
+      }
+
+      // Spawn molecules and bacteria
+      if (Math.random() < 0.012) {
+        spawnMolecule();
+      }
+      if (Math.random() < 0.008) {
+        spawnBacteria();
+      }
+
+      // Update and draw molecules
+      for (let i = molecules.length - 1; i >= 0; i--) {
+        molecules[i].y += molecules[i].speed;
+        
+        // Draw molecule
+        ctx.fillStyle = config.enemy_color || defaultConfig.enemy_color;
+        ctx.beginPath();
+        ctx.arc(molecules[i].x + molecules[i].width / 2, molecules[i].y + molecules[i].height / 2,
+                molecules[i].width / 2, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Draw molecule label
+        ctx.fillStyle = config.text_color || defaultConfig.text_color;
+        ctx.font = '12px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(molecules[i].type, 
+                     molecules[i].x + molecules[i].width / 2, 
+                     molecules[i].y + molecules[i].height / 2 + 4);
+
+        // Check collision with player (collect molecules)
+        if (checkCollision(player, molecules[i])) {
+          molecules.splice(i, 1);
+          score += 5;
+          updateUI();
+          continue;
+        }
+
+        // Check collision with bullets (destroy molecules - no penalty)
+        let hit = false;
+        for (let j = bullets.length - 1; j >= 0; j--) {
+          if (checkCollision(bullets[j], molecules[i])) {
+            bullets.splice(j, 1);
+            molecules.splice(i, 1);
+            hit = true;
+            break;
+          }
+        }
+
+        if (!hit && molecules[i] && molecules[i].y > canvas.height) {
+          molecules.splice(i, 1);
+        }
+      }
+
+      // Update and draw bacteria
+      for (let i = bacteria.length - 1; i >= 0; i--) {
+        bacteria[i].y += bacteria[i].speed;
+        
+        // Draw bacteria (red)
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(bacteria[i].x + bacteria[i].width / 2, bacteria[i].y + bacteria[i].height / 2,
+                bacteria[i].width / 2, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Draw bacteria details
+        ctx.fillStyle = '#991b1b';
+        ctx.beginPath();
+        ctx.arc(bacteria[i].x + bacteria[i].width / 2, bacteria[i].y + bacteria[i].height / 2,
+                bacteria[i].width / 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bacteria that reach the player don't cause damage anymore
+        if (checkCollision(player, bacteria[i])) {
+          bacteria.splice(i, 1);
+          continue;
+        }
+
+        // Check collision with bullets (destroy bacteria - gain points)
+        let hit = false;
+        for (let j = bullets.length - 1; j >= 0; j--) {
+          if (checkCollision(bullets[j], bacteria[i])) {
+            bullets.splice(j, 1);
+            bacteria.splice(i, 1);
+            score += 10;
+            updateUI();
+            hit = true;
+            break;
+          }
+        }
+
+        if (!hit && bacteria[i] && bacteria[i].y > canvas.height) {
+          bacteria.splice(i, 1);
+        }
+      }
+
+      animationId = requestAnimationFrame(gameLoop);
+    }
+
+    function endGame(reason) {
+      gameState = 'gameover';
+      gameOverReason.textContent = reason;
+      gameOverScreen.classList.remove('hidden');
+      
+      // Always save the score when the game ends
+      const playerName = playerNameInput.value.trim() || 'Anonymous';
+      saveScore(playerName, score);
+    }
+
+    function startGame() {
+      const playerName = playerNameInput.value.trim();
+      if (!playerName) {
+        playerNameInput.style.border = '2px solid #f87171';
+        playerNameInput.focus();
+        return;
+      }
+      
+      playerNameInput.style.border = '';
+      initGame();
+      gameState = 'playing';
+      startScreen.classList.add('hidden');
+      gameOverScreen.classList.add('hidden');
+      questionModal.classList.add('hidden');
+      gameLoop();
+    }
+
+    startButton.addEventListener('click', startGame);
+    restartButton.addEventListener('click', startGame);
+    
+    document.getElementById('continue-button').addEventListener('click', continueGame);
+
+    document.addEventListener('keydown', (e) => {
+      keys[e.key] = true;
+      if (e.key === ' ' && gameState === 'playing') {
+        e.preventDefault();
+        shoot();
+      }
+      if (e.key === 'Enter' && gameState === 'start') {
+        startGame();
+      }
+    });
+
+    document.addEventListener('keyup', (e) => {
+      keys[e.key] = false;
+    });
+
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      if (gameState === 'start') {
+        initGame();
+      }
+    });
+
+    async function onConfigChange(newConfig) {
+      const container = document.getElementById('game-container');
+      container.style.background = `linear-gradient(to bottom, ${newConfig.background_color || defaultConfig.background_color} 0%, ${newConfig.background_color || defaultConfig.background_color} 100%)`;
+      
+      const customFont = newConfig.font_family || defaultConfig.font_family;
+      const baseFontStack = 'Arial, sans-serif';
+      const fontFamily = `${customFont}, ${baseFontStack}`;
+      
+      document.getElementById('game-title').style.fontFamily = fontFamily;
+      document.getElementById('game-title').style.color = newConfig.text_color || defaultConfig.text_color;
+      document.getElementById('game-title').textContent = newConfig.game_title || defaultConfig.game_title;
+      
+      startScreen.querySelector('p').style.fontFamily = fontFamily;
+      startScreen.querySelector('p').style.color = newConfig.text_color || defaultConfig.text_color;
+      
+      gameOverScreen.querySelector('h1').style.fontFamily = fontFamily;
+      gameOverScreen.querySelector('h1').style.color = newConfig.text_color || defaultConfig.text_color;
+      
+      startButton.style.fontFamily = fontFamily;
+      startButton.style.backgroundColor = newConfig.button_color || defaultConfig.button_color;
+      startButton.style.color = newConfig.text_color || defaultConfig.text_color;
+      startButton.textContent = newConfig.start_button_text || defaultConfig.start_button_text;
+      
+      restartButton.style.fontFamily = fontFamily;
+      restartButton.style.backgroundColor = newConfig.button_color || defaultConfig.button_color;
+      restartButton.style.color = newConfig.text_color || defaultConfig.text_color;
+      
+      document.getElementById('continue-button').style.fontFamily = fontFamily;
+      document.getElementById('continue-button').style.backgroundColor = newConfig.button_color || defaultConfig.button_color;
+      document.getElementById('continue-button').style.color = newConfig.text_color || defaultConfig.text_color;
+      
+      const baseSize = newConfig.font_size || defaultConfig.font_size;
+      document.getElementById('game-title').style.fontSize = `${baseSize * 3}px`;
+      startScreen.querySelector('p').style.fontSize = `${baseSize * 1.125}px`;
+      gameOverScreen.querySelector('h1').style.fontSize = `${baseSize * 3}px`;
+      finalScoreDisplay.style.fontSize = `${baseSize * 2}px`;
+      finalScoreDisplay.style.fontFamily = fontFamily;
+      finalScoreDisplay.style.color = newConfig.text_color || defaultConfig.text_color;
+      gameOverReason.style.fontFamily = fontFamily;
+      gameOverReason.style.color = newConfig.text_color || defaultConfig.text_color;
+      gameOverReason.style.fontSize = `${baseSize * 1.125}px`;
+      startButton.style.fontSize = `${baseSize * 1.25}px`;
+      restartButton.style.fontSize = `${baseSize * 1.25}px`;
+      document.getElementById('continue-button').style.fontSize = `${baseSize * 1.25}px`;
+      
+      const controlsHint = document.querySelector('.controls-hint');
+      controlsHint.style.fontFamily = fontFamily;
+      controlsHint.style.fontSize = `${baseSize * 0.875}px`;
+      controlsHint.style.color = newConfig.text_color || defaultConfig.text_color;
+      
+      document.getElementById('high-scores').style.color = newConfig.text_color || defaultConfig.text_color;
+      document.getElementById('high-scores').style.fontFamily = fontFamily;
+      
+      updateUI();
+    }
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (newConfig) => {
+          config = { ...config, ...newConfig };
+          await onConfigChange(config);
+        },
+        mapToCapabilities: (cfg) => ({
+          recolorables: [
+            {
+              get: () => cfg.background_color || defaultConfig.background_color,
+              set: (value) => {
+                cfg.background_color = value;
+                window.elementSdk.setConfig({ background_color: value });
+              }
+            },
+            {
+              get: () => cfg.player_color || defaultConfig.player_color,
+              set: (value) => {
+                cfg.player_color = value;
+                window.elementSdk.setConfig({ player_color: value });
+              }
+            },
+            {
+              get: () => cfg.enemy_color || defaultConfig.enemy_color,
+              set: (value) => {
+                cfg.enemy_color = value;
+                window.elementSdk.setConfig({ enemy_color: value });
+              }
+            },
+            {
+              get: () => cfg.bullet_color || defaultConfig.bullet_color,
+              set: (value) => {
+                cfg.bullet_color = value;
+                window.elementSdk.setConfig({ bullet_color: value });
+              }
+            },
+            {
+              get: () => cfg.button_color || defaultConfig.button_color,
+              set: (value) => {
+                cfg.button_color = value;
+                window.elementSdk.setConfig({ button_color: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => cfg.font_family || defaultConfig.font_family,
+            set: (value) => {
+              cfg.font_family = value;
+              window.elementSdk.setConfig({ font_family: value });
+            }
+          },
+          fontSizeable: {
+            get: () => cfg.font_size || defaultConfig.font_size,
+            set: (value) => {
+              cfg.font_size = value;
+              window.elementSdk.setConfig({ font_size: value });
+            }
+          }
+        }),
+        mapToEditPanelValues: (cfg) => new Map([
+          ["game_title", cfg.game_title || defaultConfig.game_title],
+          ["start_button_text", cfg.start_button_text || defaultConfig.start_button_text]
+        ])
+      });
+    }
+
+    // Initialize everything
+    initGame();
+    initDataSdk();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9993a81986fdd2fe',t:'MTc2MjI1NDU0MC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
